@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Backend virtual environment
+backend/venv/
+
+# Backend bytecode and caches
+backend/__pycache__/
+backend/*.pyc
+backend/**/*.pyc
+
+# Local environment files
+.env
+.env.*
+
+# IDE / editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Frontend build / dependency artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# Optional packaging/distribution
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Temporary files
+*.bak
+*.orig

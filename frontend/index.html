@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NutriAgent — AI Meal Planner & Ordering Agent</title>
+<style>
+  :root{
+    --ink:#1C1B18;
+    --paper:#FAF7F0;
+    --plate:#FFFFFF;
+    --turmeric:#D9A441;
+    --leaf:#5C7A4E;
+    --chili:#B54834;
+    --line:#E4DFD3;
+    --muted:#6B6659;
+    --font-display:'Georgia','Iowan Old Style',serif;
+    --font-body:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);min-height:100vh;}
+  header{padding:22px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:14px;}
+  header .brand{display:flex;align-items:baseline;gap:14px;}
+  header h1{font-family:var(--font-display);font-size:24px;margin:0;letter-spacing:0.2px;}
+  header span.tag{color:var(--muted);font-size:13px;}
+  #deliverBar{display:none;align-items:center;gap:8px;font-size:13px;color:var(--ink);background:#F3F0E7;padding:7px 12px;border-radius:20px;border:1px solid var(--line);} 
+  #deliverBar b{color:var(--leaf);} 
+  #deliverBar a{color:var(--chili);cursor:pointer;text-decoration:underline;font-size:12px;margin-left:4px;}
+  .progress-steps{display:flex;gap:10px;padding:20px 32px;border-bottom:1px solid var(--line);background:#FFFDF8;}
+  .step{flex:1;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;background:#fff;}
+  .step.active{border-color:var(--chili);color:var(--chili);font-weight:600;}
+  .step.complete{border-color:var(--leaf);color:var(--leaf);} 
+  .step .dot{width:22px;height:22px;border-radius:50%;background:#F0EBDD;display:grid;place-items:center;font-size:11px;font-weight:700;}
+  .step.active .dot,.step.complete .dot{background:var(--chili);color:#fff;}
+  .step.complete .dot{background:var(--leaf);} 
+  #onboard{max-width:480px;margin:48px auto;background:var(--plate);border:1px solid var(--line);border-radius:8px;padding:34px 36px;}
+  #onboard h2{font-family:var(--font-display);font-size:22px;margin:0 0 6px;}
+  #onboard p.sub{color:var(--muted);font-size:13px;margin:0 0 22px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:14px 0 4px;}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:var(--plate);font-size:14px;color:var(--ink);}
+  textarea{min-height:74px;resize:vertical;}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--leaf);} 
+  .addr-type-row{display:flex;gap:8px;margin-top:14px;}
+  .addr-type-row button{flex:1;padding:8px;border:1px solid var(--line);background:var(--plate);border-radius:4px;font-size:12px;cursor:pointer;color:var(--muted);} 
+  .addr-type-row button.active{border-color:var(--leaf);color:var(--leaf);background:#F3F7EF;font-weight:600;}
+  button.primary{margin-top:18px;width:100%;padding:12px;background:var(--chili);color:#fff;border:none;border-radius:4px;font-size:14px;letter-spacing:0.02em;cursor:pointer;} 
+  button.primary:hover{background:#9c3d29;} 
+  button.primary:disabled{background:#cbb;cursor:not-allowed;} 
+  button.secondary{padding:8px 12px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;color:var(--ink);} 
+  .error-text{color:var(--chili);font-size:12px;margin-top:8px;display:none;}
+  #app{display:none;}
+  .layout{display:grid;grid-template-columns:360px 1fr 320px;min-height:calc(100vh - 128px);} 
+  .form-pane{padding:28px;border-right:1px solid var(--line);}
+  .form-pane h2{font-family:var(--font-display);font-size:16px;margin:0 0 16px;color:var(--leaf);} 
+  .chat-pane{padding:28px 32px;overflow-y:auto;}
+  .summary-pane{padding:24px 20px;border-left:1px solid var(--line);position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;background:#FFFDF8;} 
+  .summary-pane h3{font-family:var(--font-display);margin:0 0 10px;font-size:16px;color:var(--leaf);} 
+  .msg{max-width:700px;margin-bottom:18px;}
+  .msg.agent .bubble{background:var(--plate);border:1px solid var(--line);} 
+  .msg.system .bubble{background:transparent;border:none;color:var(--muted);font-size:13px;padding:0;} 
+  .bubble{padding:16px 18px;border-radius:6px;}
+  .daily-ring{display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap;}
+  .stat{text-align:center;min-width:72px;}
+  .stat .num{font-family:var(--font-display);font-size:22px;color:var(--chili);} 
+  .stat .lbl{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:0.05em;} 
+  .meal-card{border:1px solid var(--line);border-left:3px solid var(--turmeric);border-radius:4px;padding:12px 14px;margin:10px 0;background:#FFFDF8;}
+  .meal-card .meal-name{font-family:var(--font-display);font-size:15px;text-transform:capitalize;margin-bottom:4px;}
+  .meal-card .item-name{font-weight:600;}
+  .meal-card .macro-line{font-size:12px;color:var(--muted);margin-top:4px;}
+  .meal-card .restaurant{font-size:12px;color:var(--leaf);} 
+  .order-review{border:1px solid var(--line);border-radius:4px;padding:14px;background:#FFFDF8;margin-top:8px;}
+  .order-review .addr-line{font-size:13px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line);} 
+  .order-review .addr-line b{color:var(--leaf);} 
+  .cart-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);} 
+  .cart-item .name{font-size:13px;font-weight:600;} 
+  .cart-item .meta{font-size:12px;color:var(--muted);} 
+  .qty-controls{display:flex;align-items:center;gap:6px;}
+  .qty-btn{width:24px;height:24px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;} 
+  .summary-card{border:1px solid var(--line);border-radius:6px;padding:12px 12px 10px;background:#fff;margin-bottom:10px;}
+  .summary-row{display:flex;justify-content:space-between;font-size:13px;margin:6px 0;}
+  .summary-row.total{font-weight:700;font-size:15px;color:var(--chili);} 
+  .empty{font-size:13px;color:var(--muted);padding:10px 0;}
+  .skeleton{display:flex;flex-direction:column;gap:8px;padding:12px 0;}
+  .skeleton .bar{height:10px;border-radius:999px;background:linear-gradient(90deg,#ece6d9,#f7f1e4,#ece6d9);background-size:200% 100%;animation:shine 1.1s infinite linear;} 
+  @keyframes shine{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+  .toast{position:fixed;bottom:16px;right:16px;max-width:320px;padding:12px 14px;border-radius:8px;color:#fff;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,0.16);display:none;z-index:50;} 
+  .toast.success{background:var(--leaf);} 
+  .toast.error{background:var(--chili);} 
+  .toast.info{background:#3c4a5a;} 
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>NutriAgent</h1>
+    <span class="tag">AI Meal Planner &amp; Swiggy Ordering Agent — mock MCP demo</span>
+  </div>
+  <div id="deliverBar">Delivering to <b id="deliverBarText"></b><a onclick="editAddress()">Change</a></div>
+</header>
+<div class="progress-steps" id="progressSteps">
+  <div class="step active"><span class="dot">1</span><span>Address</span></div>
+  <div class="step"><span class="dot">2</span><span>Profile</span></div>
+  <div class="step"><span class="dot">3</span><span>Review</span></div>
+  <div class="step"><span class="dot">4</span><span>Checkout</span></div>
+  <div class="step"><span class="dot">5</span><span>Tracking</span></div>
+</div>
+
+<div id="onboard">
+  <h2>Where should we deliver?</h2>
+  <p class="sub">No account needed — just tell us who you are and where to send the food, like a guest checkout.</p>
+  <div class="row2">
+    <div><label>Full name</label><input id="ob_name" placeholder="Aditi Sharma" /></div>
+    <div><label>Phone number</label><input id="ob_phone" placeholder="98765 43210" /></div>
+  </div>
+  <label>Flat / House no., Building</label><input id="ob_house" placeholder="B-204, Sunrise Apartments" />
+  <label>Area / Street / Locality</label><input id="ob_area" placeholder="Baner Road" />
+  <div class="row3">
+    <div><label>City</label><input id="ob_city" placeholder="Pune" value="Pune" /></div>
+    <div><label>Pincode</label><input id="ob_pincode" placeholder="411045" /></div>
+    <div><label>Landmark (optional)</label><input id="ob_landmark" placeholder="Near City Mall" /></div>
+  </div>
+  <label>Save address as</label>
+  <div class="addr-type-row">
+    <button type="button" class="active" data-type="Home" onclick="selectAddrType(this)">Home</button>
+    <button type="button" data-type="Work" onclick="selectAddrType(this)">Work</button>
+    <button type="button" data-type="Other" onclick="selectAddrType(this)">Other</button>
+  </div>
+  <div class="error-text" id="ob_error">Please fill in all required fields.</div>
+  <button class="primary" id="ob_submit" onclick="submitOnboarding()">Confirm address &amp; continue</button>
+</div>
+
+<div id="app">
+  <div class="layout">
+    <div class="form-pane">
+      <h2>Your profile</h2>
+      <div class="row2">
+        <div><label>Weight (kg)</label><input id="weight" type="number" value="70" /></div>
+        <div><label>Height (cm)</label><input id="height" type="number" value="172" /></div>
+      </div>
+      <div class="row2">
+        <div><label>Age</label><input id="age" type="number" value="24" /></div>
+        <div><label>Gender</label><select id="gender"><option value="male">Male</option><option value="female">Female</option></select></div>
+      </div>
+      <label>Activity level</label><select id="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="active">Active</option></select>
+      <label>Goal</label><select id="goal"><option value="lose_weight">Lose weight</option><option value="maintain" selected>Maintain</option><option value="gain_muscle">Gain muscle</option></select>
+      <label>Diet preference</label><select id="diet"><option value="veg">Vegetarian</option><option value="non_veg" selected>Non-vegetarian</option></select>
+      <div class="row2">
+        <div><label>Meals / day</label><select id="mealsPerDay"><option value="3" selected>3</option><option value="4">4</option></select></div>
+        <div><label>Budget / meal (₹)</label><input id="budget" type="number" value="300" /></div>
+      </div>
+      <button class="primary" onclick="generatePlan()">Generate meal plan</button>
+    </div>
+    <div class="chat-pane" id="chat"></div>
+    <div class="summary-pane" id="summaryPane">
+      <h3>Your order</h3>
+      <div id="summaryContent"></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const API = "";
+const SESSION_ID = "demo-session-" + Math.random().toString(36).slice(2, 8);
+let lastPlan = null;
+let selectedAddrType = "Home";
+let savedAddress = null;
+let cartItems = [];
+let currentOrder = null;
+
+function el(tag, cls, html){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(html !== undefined) e.innerHTML = html;
+  return e;
+}
+
+function addMsg(node){
+  const chat = document.getElementById('chat');
+  chat.appendChild(node);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showToast(message, kind='info'){
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.className = 'toast ' + kind;
+  toast.style.display = 'block';
+  clearTimeout(showToast.timeout);
+  showToast.timeout = setTimeout(() => { toast.style.display = 'none'; }, 2200);
+}
+
+function setStep(step){
+  document.querySelectorAll('.step').forEach((stepEl, idx) => {
+    stepEl.classList.remove('active', 'complete');
+    if(idx + 1 < step){ stepEl.classList.add('complete'); }
+    if(idx + 1 === step){ stepEl.classList.add('active'); }
+  });
+}
+
+function selectAddrType(btn){
+  document.querySelectorAll('.addr-type-row button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedAddrType = btn.dataset.type;
+}
+
+function editAddress(){
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('onboard').style.display = 'block';
+  document.getElementById('deliverBar').style.display = 'none';
+  setStep(1);
+}
+
+function buildCartFromPlan(plan){
+  return Object.entries(plan.meals).filter(([, meal]) => meal.chosen_item).map(([mealName, meal]) => ({
+    name: meal.chosen_item.name,
+    meal_name: mealName,
+    restaurant_name: meal.chosen_item.restaurant_name,
+    price: meal.chosen_item.price,
+    calories: meal.chosen_item.calories,
+    protein_g: meal.chosen_item.protein_g,
+    carbs_g: meal.chosen_item.carbs_g,
+    fat_g: meal.chosen_item.fat_g,
+    qty: 1,
+    item_id: meal.chosen_item.item_id,
+    restaurant_id: meal.chosen_item.restaurant_id,
+  }));
+}
+
+function updateQty(index, delta){
+  cartItems[index].qty = Math.max(1, cartItems[index].qty + delta);
+  renderSummary();
+}
+
+function removeItem(index){
+  cartItems.splice(index, 1);
+  renderSummary();
+}
+
+function renderSummary(){
+  const summaryContent = document.getElementById('summaryContent');
+  if(!cartItems.length){
+    summaryContent.innerHTML = '<div class="empty">Your checkout will appear here after the meal plan is generated.</div>';
+    return;
+  }
+  const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const deliveryFee = subtotal >= 500 ? 0 : 40;
+  const tax = Math.round(subtotal * 0.08 * 100) / 100;
+  const discount = 0;
+  const total = subtotal + deliveryFee + tax - discount;
+
+  summaryContent.innerHTML = [
+    '<div class="summary-card">',
+    '<div class="summary-row"><strong>Items</strong></div>',
+    ...cartItems.map((item, index) => `
+      <div class="cart-item">
+        <div>
+          <div class="name">${item.name}</div>
+          <div class="meta">${item.restaurant_name} · ₹${item.price} each</div>
+        </div>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="updateQty(${index}, -1)">−</button>
+          <span>${item.qty}</span>
+          <button class="qty-btn" onclick="updateQty(${index}, 1)">+</button>
+          <button class="secondary" onclick="removeItem(${index})">Remove</button>
+        </div>
+      </div>`),
+    '</div>',
+    '<div class="summary-card">',
+    '<label>Coupon code</label>',
+    '<input id="couponCode" placeholder="SAVE10 or FIRST50" />',
+    '<label>Payment method</label>',
+    '<select id="paymentMethod"><option value="cod">Cash on delivery</option><option value="upi">UPI</option><option value="card">Card</option></select>',
+    '<label>Delivery slot</label>',
+    '<select id="deliverySlot"><option value="ASAP">ASAP</option><option value="Today 6-8 PM">Today 6-8 PM</option><option value="Today 8-10 PM">Today 8-10 PM</option></select>',
+    '<label>Order note</label>',
+    '<textarea id="orderNote" placeholder="Ring the bell, leave at gate..."></textarea>',
+    '</div>',
+    '<div class="summary-card">',
+    '<div class="summary-row"><span>Subtotal</span><span>₹' + subtotal.toFixed(2) + '</span></div>',
+    '<div class="summary-row"><span>Delivery</span><span>₹' + deliveryFee.toFixed(2) + '</span></div>',
+    '<div class="summary-row"><span>Tax</span><span>₹' + tax.toFixed(2) + '</span></div>',
+    '<div class="summary-row total"><span>Total</span><span>₹' + total.toFixed(2) + '</span></div>',
+    '<button class="primary" onclick="placeOrder()">Place order</button>',
+    '</div>'
+  ].join('');
+}
+
+async function submitOnboarding(){
+  const name = document.getElementById('ob_name').value.trim();
+  const phone = document.getElementById('ob_phone').value.trim();
+  const house_no = document.getElementById('ob_house').value.trim();
+  const area = document.getElementById('ob_area').value.trim();
+  const city = document.getElementById('ob_city').value.trim();
+  const pincode = document.getElementById('ob_pincode').value.trim();
+  const landmark = document.getElementById('ob_landmark').value.trim();
+  const errBox = document.getElementById('ob_error');
+  if(!name || !phone || !house_no || !area || !city || !pincode){ errBox.textContent='Please fill in all required fields.'; errBox.style.display='block'; return; }
+  if(!/^\d{10}$/.test(phone.replace(/\s/g, ''))){ errBox.textContent='Enter a valid 10-digit phone number.'; errBox.style.display='block'; return; }
+  if(!/^\d{6}$/.test(pincode)){ errBox.textContent='Enter a valid 6-digit pincode.'; errBox.style.display='block'; return; }
+  errBox.style.display='none';
+  const payload = {name, phone, house_no, area, city, pincode, landmark, address_type:selectedAddrType, session_id:SESSION_ID};
+  const submitBtn = document.getElementById('ob_submit');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Saving address…';
+  const res = await fetch(API + '/api/onboard', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  const data = await res.json();
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'Confirm address & continue';
+  if(data.error){ errBox.textContent = data.error; errBox.style.display='block'; return; }
+  savedAddress = data.user;
+  document.getElementById('deliverBarText').textContent = selectedAddrType + ' — ' + data.formatted_address;
+  document.getElementById('deliverBar').style.display = 'flex';
+  document.getElementById('onboard').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  setStep(2);
+  addMsg(el('div','msg system', '<div class="bubble">Hi ' + name.split(' ')[0] + ' — your address is locked in. Fill in your nutrition profile to build a more realistic meal plan and checkout flow.</div>'));
+}
+
+async function generatePlan(){
+  const payload = {weight_kg:parseFloat(document.getElementById('weight').value), height_cm:parseFloat(document.getElementById('height').value), age:parseInt(document.getElementById('age').value), gender:document.getElementById('gender').value, activity_level:document.getElementById('activity').value, goal:document.getElementById('goal').value, diet:document.getElementById('diet').value, meals_per_day:parseInt(document.getElementById('mealsPerDay').value), budget_per_meal:parseFloat(document.getElementById('budget').value), session_id:SESSION_ID};
+  addMsg(el('div','msg system','<div class="bubble">Computing calorie targets and matching dishes…</div>'));
+  const loadingWrap = el('div','msg agent');
+  const loadingBubble = el('div','bubble');
+  loadingBubble.innerHTML = '<div class="skeleton"><div class="bar" style="width:70%"></div><div class="bar" style="width:100%"></div><div class="bar" style="width:85%"></div></div>';
+  loadingWrap.appendChild(loadingBubble);
+  addMsg(loadingWrap);
+  const res = await fetch(API + '/api/plan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  const plan = await res.json();
+  lastPlan = plan;
+  cartItems = buildCartFromPlan(plan);
+  renderSummary();
+  renderPlan(plan);
+  setStep(3);
+  showToast('Meal plan ready — review your dishes and checkout summary.', 'success');
+}
+
+function renderPlan(plan){
+  const dt = plan.daily_totals;
+  const wrap = el('div','msg agent');
+  const bubble = el('div','bubble');
+  bubble.appendChild(el('div','daily-ring','<div class="stat"><div class="num">' + dt.calories + '</div><div class="lbl">kcal / day</div></div><div class="stat"><div class="num">' + dt.protein_g + 'g</div><div class="lbl">protein</div></div><div class="stat"><div class="num">' + dt.carbs_g + 'g</div><div class="lbl">carbs</div></div><div class="stat"><div class="num">' + dt.fat_g + 'g</div><div class="lbl">fat</div></div>'));
+  for(const [mealName, meal] of Object.entries(plan.meals)){
+    const item = meal.chosen_item;
+    const card = el('div','meal-card');
+    if(!item){ card.innerHTML = '<div class="meal-name">' + mealName + '</div><div class="macro-line">No matching item found.</div>'; }
+    else { card.innerHTML = '<div class="meal-name">' + mealName + ' — target ' + meal.target.calories + ' kcal</div><div class="item-name">' + item.name + '</div><div class="restaurant">' + item.restaurant_name + ' · ₹' + item.price + '</div><div class="macro-line">' + item.calories + ' kcal · P ' + item.protein_g + 'g · C ' + item.carbs_g + 'g · F ' + item.fat_g + 'g</div>'; }
+    bubble.appendChild(card);
+  }
+  const reviewBox = el('div','order-review');
+  const addrText = savedAddress ? savedAddress.address_type + ' — ' + savedAddress.house_no + ', ' + savedAddress.area + ', ' + savedAddress.city + ' ' + savedAddress.pincode : 'No address on file';
+  reviewBox.innerHTML = '<div class="addr-line">Deliver to <b>' + (savedAddress ? savedAddress.name : '') + '</b> · ' + addrText + ' <a style="color:var(--chili);cursor:pointer;font-size:12px;margin-left:6px;" onclick="editAddress()">Change</a></div><div style="font-size:13px;">Estimated total: <b>₹' + cartItems.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2) + '</b> for ' + cartItems.length + ' items</div>';
+  bubble.appendChild(reviewBox);
+  wrap.appendChild(bubble);
+  addMsg(wrap);
+}
+
+async function placeOrder(){
+  if(!cartItems.length){ showToast('Add at least one item to the cart before checking out.', 'error'); return; }
+  const couponCode = document.getElementById('couponCode') ? document.getElementById('couponCode').value.trim() : '';
+  const paymentMethod = document.getElementById('paymentMethod') ? document.getElementById('paymentMethod').value : 'cod';
+  const deliverySlot = document.getElementById('deliverySlot') ? document.getElementById('deliverySlot').value : 'ASAP';
+  const note = document.getElementById('orderNote') ? document.getElementById('orderNote').value.trim() : '';
+  addMsg(el('div','msg system','<div class="bubble">Placing your order and generating a realistic checkout summary…</div>'));
+  const res = await fetch(API + '/api/order', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({session_id:SESSION_ID, items:cartItems, coupon_code:couponCode, payment_method:paymentMethod, delivery_slot:deliverySlot, note:note})});
+  const result = await res.json();
+  const wrap = el('div','msg agent');
+  const bubble = el('div','bubble');
+  const order = result.order_result && result.order_result.order;
+  if(!order){ bubble.innerHTML = '<div class="order-summary">Could not place order: ' + (result.error || JSON.stringify(result)) + '</div>'; wrap.appendChild(bubble); addMsg(wrap); return; }
+  currentOrder = order;
+  setStep(4);
+  bubble.innerHTML = '<div class="order-summary"><span class="status">' + order.status + '</span><div style="margin-top:8px;"><b>Order ID:</b> ' + order.order_id + '</div><div><b>Total:</b> ₹' + order.total_price + '</div><div><b>Payment:</b> ' + order.payment_method.toUpperCase() + '</div><div><b>Delivery slot:</b> ' + order.delivery_slot + '</div><div><b>Notes:</b> ' + (order.note || 'None') + '</div><div class="track-line" id="trackLine-' + order.order_id + '">Fetching delivery status…</div></div>';
+  const cancelBtn = el('button','secondary','Cancel order');
+  cancelBtn.style.marginTop = '10px';
+  cancelBtn.onclick = () => cancelOrder(order.order_id);
+  bubble.appendChild(cancelBtn);
+  wrap.appendChild(bubble);
+  addMsg(wrap);
+  showToast('Order placed successfully. Tracking is now live.', 'success');
+  trackOrder(order.order_id);
+}
+
+async function trackOrder(orderId){
+  const trackRes = await fetch(API + '/api/track/' + orderId);
+  const trackData = await trackRes.json();
+  const lineEl = document.getElementById('trackLine-' + orderId);
+  if(lineEl && !trackData.error){
+    lineEl.textContent = trackData.status.replaceAll('_',' ') + ' · ETA ' + trackData.eta_mins + ' mins';
+    setStep(5);
+  }
+}
+
+async function cancelOrder(orderId){
+  const res = await fetch(API + '/api/cancel/' + orderId, {method:'POST'});
+  const data = await res.json();
+  const lineEl = document.getElementById('trackLine-' + orderId);
+  if(lineEl){ lineEl.textContent = 'Cancelled · refund ₹' + data.refund + ' initiated'; }
+  showToast('Order cancelled and refund initiated.', 'info');
+}
+
+renderSummary();
+</script>
+</body>
+</html>
